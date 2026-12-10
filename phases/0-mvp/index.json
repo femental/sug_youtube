@@ -24,7 +24,7 @@
       "status": "completed",
       "started_at": "2026-12-10T17:14:51+0900",
       "summary": "src/services/youtube.ts: fetch 기반 YouTube Data API v3 래퍼 — resolveChannel(input, deps?)→ChannelInfo(forHandle/id, 구독자 비공개 null), getRecentVideos(uploadsPlaylistId, limit≤50, deps?)→VideoStats[](publishedAt 내림차순, 누락 통계 0·태그 []), searchTrending(keywords, {excludeChannelId, now, days=7, perKeyword=15}, deps?)→TrendCandidate[](키워드당 search.list 1회 KR/ko/viewCount, 중복·내 채널 제외, videos/channels.list 50개 배치, 점수·정렬 없음); YoutubeDeps{apiKey?, fetchFn?}로 주입, 썸네일 medium→high→default; 에러: 키 없음 MissingApiKeyError(\"YOUTUBE_API_KEY\"), 채널 없음 ChannelNotFoundError, 403 quotaExceeded/dailyLimitExceeded QuotaExceededError, 그 외 non-2xx·네트워크·비JSON UpstreamError(cause에 원인, 키 미포함); youtube.test.ts 35 tests (전체 119)",
-      "completed_at": "2026-12-10T17:42:45+0900"
+      "completed_at": "2026-12-10T17:46:02+0900"
     },
     {
       "step": 3,
