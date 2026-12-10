@@ -32,7 +32,7 @@
       "status": "completed",
       "started_at": "2026-12-10T17:46:04+0900",
       "summary": "src/services/llm.ts: NVIDIA API(openai 패키지, baseURL https://integrate.api.nvidia.com/v1) 래퍼 — getModel()(NVIDIA_MODEL||DEFAULT_NVIDIA_MODEL, 모델 ID 유일 결정점), createNvidiaClient(): ChatClient(호출 시점 NVIDIA_API_KEY 확인→MissingApiKeyError, timeout 60s, SDK maxRetries 0), extractJson(text)(<think> 제거→```펜스 우선→첫 { 부터 문자열 인식 중괄호 매칭→JSON.parse, 실패 throw), profileChannel(channel, videos, deps?)→ChannelProfile(제목/태그/설명 200자/조회수 입력, zod: summary·topics 1~5·format·audience·keywords 정확히 3), analyzeTrends(profile, trending, deps?)→{reasons, ideas}(videoId/제목/채널/조회수/시간당/구독자 배수/태그 입력, zod: ideas 3~5, 모르는 videoId reason·referenceVideoIds 제거, 빈 trending은 LLM 미호출); 공통 completeJson: temperature 0.4·max_tokens 2048·response_format 없음, 추출/zod 실패 시 이전 응답+실패 이유를 붙여 딱 1회 재시도→실패 시 LlmResponseError, API 호출 실패는 재시도 없이 LlmResponseError(cause); LlmDeps{client?, model?} 주입; llm.test.ts 37 tests (전체 156)",
-      "completed_at": "2026-12-10T17:56:16+0900"
+      "completed_at": "2026-12-10T17:59:38+0900"
     },
     {
       "step": 4,
