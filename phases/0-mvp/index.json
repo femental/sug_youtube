@@ -16,7 +16,7 @@
       "status": "completed",
       "started_at": "2026-12-10T17:06:24+0900",
       "summary": "src/types/index.ts(ChannelInput·ChannelInfo·VideoStats·ChannelProfile·ViralMetrics·TrendCandidate·TrendingVideo·ContentIdea·AnalysisResult·ErrorCode·ApiErrorBody) + src/lib/errors.ts(AppError, InvalidInputError 400/ChannelNotFoundError 404/MissingApiKeyError(envName) 500/QuotaExceededError 429/LlmResponseError 502/UpstreamError 502, PRD 한국어 문구 기본값), parse-channel-input.ts(parseChannelInput: @handle·youtube URL(한글 decode)·UC ID), viral-score.ts(computeMetrics, rankByViralScore: log 스케일 min-max 정규화 가중합, 구독자 null→0.5, 동점 viewCount, limit 10), format.ts(formatKoreanCount: 만/억 소수 1자리 버림) TDD 작성(84 tests), sanity.test.ts 삭제",
-      "completed_at": "2026-12-10T17:11:56+0900"
+      "completed_at": "2026-12-10T17:14:49+0900"
     },
     {
       "step": 2,
