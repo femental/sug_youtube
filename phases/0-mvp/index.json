@@ -1,0 +1,12 @@
+{
+  "project": "youtube-trend-finder",
+  "phase": "0-mvp",
+  "steps": [
+    { "step": 0, "name": "project-setup", "status": "pending" },
+    { "step": 1, "name": "core-lib", "status": "pending" },
+    { "step": 2, "name": "youtube-service", "status": "pending" },
+    { "step": 3, "name": "llm-service", "status": "pending" },
+    { "step": 4, "name": "api-route", "status": "pending" },
+    { "step": 5, "name": "ui", "status": "pending" }
+  ]
+}
