@@ -40,7 +40,7 @@
       "status": "completed",
       "started_at": "2026-12-10T17:59:39+0900",
       "summary": "POST /api/analyze 단일 엔드포인트: route.ts(runtime nodejs, maxDuration 60, POST만 export; JSON 파싱 실패→null로 handler에 넘겨 400) → handler.ts runAnalysis(body, deps=defaultDeps)→{status, body}: zod {channel: string}+parseChannelInput 검증(실패 InvalidInputError) → resolveChannel → getRecentVideos(uploadsPlaylistId, 30) → profileChannel → searchTrending(keywords, {excludeChannelId, now}) → rankByViralScore(…, now, 10) → analyzeTrends → reasons를 videoId로 매칭(없으면 null) → 200 AnalysisResult{channel, profile, trending, ideas, generatedAt}; now는 요청당 1회; 에러 매핑 AppError→status+{error:{code,message}} (400 INVALID_INPUT/404 CHANNEL_NOT_FOUND/429 QUOTA_EXCEEDED/500 MISSING_API_KEY/502 LLM_FAILED·UPSTREAM_ERROR), 그 외→500 INTERNAL_ERROR 고정 문구(원본은 console.error만); AnalyzeDeps 주입(services 5개+now); handler.test.ts 19 tests (전체 175)",
-      "completed_at": "2026-12-10T18:04:14+0900"
+      "completed_at": "2026-12-10T18:07:18+0900"
     },
     {
       "step": 5,
