@@ -25,6 +25,7 @@ interface CreateParams {
   temperature?: number;
   max_tokens?: number;
   response_format?: unknown;
+  chat_template_kwargs?: Record<string, unknown>;
 }
 
 function completion(content: string | null) {
@@ -167,6 +168,10 @@ describe("getModel", () => {
     expect(getModel()).toBe(DEFAULT_NVIDIA_MODEL);
   });
 
+  it("기본 모델은 NVIDIA 카탈로그에 있는 nvidia/nemotron-3.5-lightning-30b-a3b다", () => {
+    expect(DEFAULT_NVIDIA_MODEL).toBe("nvidia/nemotron-3.5-lightning-30b-a3b");
+  });
+
   it("NVIDIA_MODEL이 빈 문자열이면 기본 모델을 쓴다", () => {
     vi.stubEnv("NVIDIA_MODEL", "");
     expect(getModel()).toBe(DEFAULT_NVIDIA_MODEL);
@@ -227,6 +232,12 @@ describe("profileChannel", () => {
     expect(params.temperature).toBe(0.4);
     expect(params.max_tokens).toBe(2048);
     expect(params).not.toHaveProperty("response_format");
+  });
+
+  it("추론(thinking)을 끄고 요청한다: 추론이 max_tokens를 다 써서 JSON이 잘리는 것을 막는다", async () => {
+    const { client, create } = fakeClient(VALID_PROFILE_JSON);
+    await profileChannel(CHANNEL, videos, { client });
+    expect(paramsOf(create).chat_template_kwargs).toEqual({ enable_thinking: false });
   });
 
   it("NVIDIA_MODEL 환경변수가 있으면 그 모델로 요청한다", async () => {

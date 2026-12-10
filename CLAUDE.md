@@ -13,7 +13,7 @@
 - CRITICAL: 테스트에서 실제 네트워크 호출 금지. `fetch`와 LLM 클라이언트는 주입/모킹할 것 (키 없이도 테스트·빌드가 통과해야 함)
 - CRITICAL: 모듈 최상단에서 환경변수 누락 시 throw 하지 말 것. 요청 처리 시점에 검사하고 명확한 에러를 반환할 것 (키 없이도 `npm run build`가 성공해야 함)
 - 컴포넌트는 `src/components/`, 타입은 `src/types/`, 순수 함수는 `src/lib/`, 외부 API 래퍼는 `src/services/`
-- LLM 모델 ID는 `NVIDIA_MODEL` 환경변수 한 곳에서만 결정 (기본값 `meta/llama-3.3-70b-instruct`), 코드 여러 곳에 하드코딩 금지
+- LLM 모델 ID는 `NVIDIA_MODEL` 환경변수 한 곳에서만 결정 (기본값 `nvidia/nemotron-3.5-lightning-30b-a3b`), 코드 여러 곳에 하드코딩 금지
 - LLM 응답은 반드시 zod로 검증한 뒤 사용할 것
 
 ## 개발 프로세스
@@ -25,7 +25,7 @@
 ```
 YOUTUBE_API_KEY=
 NVIDIA_API_KEY=
-NVIDIA_MODEL=meta/llama-3.3-70b-instruct
+NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 ```
 
 ## 명령어

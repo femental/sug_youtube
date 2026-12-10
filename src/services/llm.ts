@@ -4,7 +4,7 @@ import { LlmResponseError, MissingApiKeyError } from "@/lib/errors";
 import type { ChannelInfo, ChannelProfile, ContentIdea, TrendingVideo, VideoStats } from "@/types";
 
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-export const DEFAULT_NVIDIA_MODEL = "meta/llama-3.3-70b-instruct";
+export const DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 export type ChatClient = Pick<OpenAI, "chat">;
 export interface LlmDeps {
@@ -21,6 +21,12 @@ const TIMEOUT_MS = 60_000;
 const TEMPERATURE = 0.4;
 const MAX_TOKENS = 2048;
 const DESCRIPTION_LIMIT = 200;
+/**
+ * 추론(thinking) 모델은 답 전에 추론 토큰을 먼저 쓰는데, 이게 MAX_TOKENS를 다 써 버려
+ * JSON이 잘리거나 비어 온다. NVIDIA는 chat template 인자로 추론을 끌 수 있고,
+ * 지원하지 않는 모델은 이 인자를 무시한다. (OpenAI 타입에 없는 필드라 SDK가 그대로 전달한다.)
+ */
+const NO_THINKING = { chat_template_kwargs: { enable_thinking: false } };
 
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
@@ -124,7 +130,8 @@ async function completeJson<T>(
         messages: [...messages], // 호출마다 스냅샷 (이후 재시도용 push가 이전 요청에 섞이지 않게)
         temperature: TEMPERATURE,
         max_tokens: MAX_TOKENS,
-      });
+        ...NO_THINKING,
+      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
       content = res.choices[0]?.message?.content ?? "";
     } catch (e) {
       throw llmError(e);
