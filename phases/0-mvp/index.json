@@ -2,11 +2,38 @@
   "project": "youtube-trend-finder",
   "phase": "0-mvp",
   "steps": [
-    { "step": 0, "name": "project-setup", "status": "pending" },
-    { "step": 1, "name": "core-lib", "status": "pending" },
-    { "step": 2, "name": "youtube-service", "status": "pending" },
-    { "step": 3, "name": "llm-service", "status": "pending" },
-    { "step": 4, "name": "api-route", "status": "pending" },
-    { "step": 5, "name": "ui", "status": "pending" }
-  ]
+    {
+      "step": 0,
+      "name": "project-setup",
+      "status": "completed",
+      "started_at": "2026-12-10T16:50:45+0900",
+      "summary": "Next.js 15.5 (App Router, TS strict, Tailwind v4, ESLint) 루트 셋업 + openai/zod, vitest/@vitejs/plugin-react/jsdom/@testing-library(react, jest-dom, user-event) 설치, vitest.config.ts(@→src, node env, src/**/*.test.{ts,tsx}) + src/lib/sanity.test.ts, .env.example(추적)/.env.local(빈 값, ignore) 생성, page/layout/globals.css 템플릿 정리"
+    },
+    {
+      "step": 1,
+      "name": "core-lib",
+      "status": "pending"
+    },
+    {
+      "step": 2,
+      "name": "youtube-service",
+      "status": "pending"
+    },
+    {
+      "step": 3,
+      "name": "llm-service",
+      "status": "pending"
+    },
+    {
+      "step": 4,
+      "name": "api-route",
+      "status": "pending"
+    },
+    {
+      "step": 5,
+      "name": "ui",
+      "status": "pending"
+    }
+  ],
+  "created_at": "2026-12-10T16:50:45+0900"
 }

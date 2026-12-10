@@ -7,3 +7,7 @@ tsconfig.tsbuildinfo
 # phase execution outputs
 phases/**/phase*-output.json
 phases/**/step*-output.json
+
+# env files (.env.example is tracked)
+.env
+.env*.local
