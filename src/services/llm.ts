@@ -21,6 +21,8 @@ export interface TrendAnalysis {
 const TIMEOUT_MS = 60_000;
 const TEMPERATURE = 0.4;
 const MAX_TOKENS = 2048;
+/** analyzeTrends는 롱·숏 최대 20개의 reason과 아이디어를 한 번에 써야 해서 한도를 넉넉히 준다. */
+const TRENDS_MAX_TOKENS = 4096;
 const DESCRIPTION_LIMIT = 200;
 /**
  * 추론(thinking) 모델은 답 전에 추론 토큰을 먼저 쓰는데, 이게 MAX_TOKENS를 다 써 버려
@@ -113,6 +115,7 @@ async function completeJson<T>(
   system: string,
   user: string,
   schema: z.ZodType<T>,
+  maxTokens: number = MAX_TOKENS,
 ): Promise<T> {
   const client = deps.client ?? createNvidiaClient();
   const model = deps.model ?? getModel();
@@ -125,17 +128,26 @@ async function completeJson<T>(
   let lastFailure = "";
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let content: string;
+    let truncated: boolean;
     try {
       const res = await client.chat.completions.create({
         model,
         messages: [...messages], // 호출마다 스냅샷 (이후 재시도용 push가 이전 요청에 섞이지 않게)
         temperature: TEMPERATURE,
-        max_tokens: MAX_TOKENS,
+        max_tokens: maxTokens,
         ...NO_THINKING,
       } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
       content = res.choices[0]?.message?.content ?? "";
+      truncated = res.choices[0]?.finish_reason === "length";
     } catch (e) {
       throw llmError(e);
+    }
+
+    if (truncated) {
+      // 잘린 JSON은 파싱 실패로만 보이므로, 원인을 따로 알려 더 짧게 쓰도록 재시도한다.
+      lastFailure = `응답이 길이 한도(max_tokens)에서 잘렸어요. 문장을 더 짧게 써 주세요.`;
+      messages.push({ role: "assistant", content }, retryMessage(lastFailure));
+      continue;
     }
 
     let parsed: unknown;
@@ -261,7 +273,9 @@ export async function analyzeTrends(
 ): Promise<TrendAnalysis> {
   if (trending.length === 0) return { reasons: [], ideas: [] };
 
-  const videoLines = trending.map((v, i) =>
+  const longs = trending.filter((v) => !isShort(v.durationSeconds));
+  const shorts = trending.filter((v) => isShort(v.durationSeconds));
+  const videoLine = (v: TrendingVideo, i: number) =>
     [
       `${i + 1}. videoId: ${v.id}`,
       `   제목: ${v.title}`,
@@ -273,8 +287,14 @@ export async function analyzeTrends(
         v.metrics.outlierRatio === null ? "알 수 없음" : Math.round(v.metrics.outlierRatio * 10) / 10
       }`,
       `   태그: ${v.tags.length ? v.tags.join(", ") : "(없음)"}`,
-    ].join("\n"),
-  );
+    ].join("\n");
+  const instructions = [
+    `reasons는 롱·숏 모두 합쳐 정확히 ${trending.length}개, 입력 영상마다 하나씩 쓰세요.`,
+    ...(shorts.length > 0
+      ? ['숏 영상 목록이 있으니 ideas 중 "format": "short"인 아이디어를 최소 1개 포함하세요.']
+      : []),
+    "각 아이디어의 format은 참고한 영상의 형식과 내 채널 포맷에 맞추세요.",
+  ];
   const user = [
     "[내 채널 프로필]",
     `요약: ${profile.summary}`,
@@ -284,7 +304,13 @@ export async function analyzeTrends(
     `키워드: ${profile.keywords.join(", ")}`,
     "",
     `[최근 7일 비슷한 주제에서 뜨는 영상 ${trending.length}개]`,
-    ...videoLines,
+    `[롱 영상 ${longs.length}개]`,
+    ...longs.map((v, i) => videoLine(v, i)),
+    `[숏 영상 ${shorts.length}개]`,
+    ...shorts.map((v, i) => videoLine(v, longs.length + i)),
+    "",
+    "[지시]",
+    ...instructions,
   ].join("\n");
 
   const result = await completeJson(
@@ -295,6 +321,7 @@ export async function analyzeTrends(
     ),
     user,
     trendAnalysisSchema,
+    TRENDS_MAX_TOKENS,
   );
 
   // 환각 ID 제거: 입력에 없는 videoId는 버린다.

@@ -28,16 +28,22 @@ interface CreateParams {
   chat_template_kwargs?: Record<string, unknown>;
 }
 
-function completion(content: string | null) {
-  return { choices: [{ message: { role: "assistant", content } }] };
+function completion(content: string | null, finishReason = "stop") {
+  return { choices: [{ message: { role: "assistant", content }, finish_reason: finishReason }] };
+}
+
+/** 길이 제한(max_tokens)에 걸려 잘린 응답 */
+class Truncated {
+  constructor(readonly content: string) {}
 }
 
 /** 응답 문자열을 순서대로 돌려주는 가짜 클라이언트. Error를 넣으면 reject한다. */
-function fakeClient(...responses: (string | null | Error)[]) {
+function fakeClient(...responses: (string | null | Error | Truncated)[]) {
   const create = vi.fn<(params: CreateParams) => Promise<ReturnType<typeof completion>>>(async () => {
     const next = responses.shift();
     if (next === undefined) throw new Error("unexpected extra call");
     if (next instanceof Error) throw next;
+    if (next instanceof Truncated) return completion(next.content, "length");
     return completion(next);
   });
   const client = { chat: { completions: { create } } } as unknown as ChatClient;
@@ -409,6 +415,52 @@ describe("analyzeTrends", () => {
     expect(text).toContain("4321");
     expect(text).toContain("12.5");
     expect(text).toContain("트렌드태그");
+  });
+
+  it("영상이 롱·숏 합쳐 20개라 응답 길이 한도를 profileChannel보다 넉넉히(4096) 준다", async () => {
+    const { client, create } = fakeClient(JSON.stringify(VALID_TRENDS));
+    await analyzeTrends(PROFILE, TRENDING, { client });
+    expect(paramsOf(create).max_tokens).toBe(4096);
+  });
+
+  it("응답이 길이 한도에서 잘리면 그 이유를 알려 재시도한다", async () => {
+    const full = JSON.stringify(VALID_TRENDS);
+    const { client, create } = fakeClient(new Truncated(full.slice(0, 40)), full);
+    const result = await analyzeTrends(PROFILE, TRENDING, { client });
+    expect(result).toEqual(VALID_TRENDS);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(promptText(paramsOf(create, 1))).toContain("길이 한도");
+  });
+
+  it("롱·숏 영상을 따로 묶어 개수와 함께 보여주고, reasons를 전부 쓰라고 지시한다", async () => {
+    const { client, create } = fakeClient(JSON.stringify(VALID_TRENDS));
+    await analyzeTrends(
+      PROFILE,
+      [
+        trending("l1", { durationSeconds: 600 }),
+        trending("l2", { durationSeconds: 900 }),
+        trending("s1", { durationSeconds: 45 }),
+      ],
+      { client },
+    );
+    const text = promptText(paramsOf(create));
+    expect(text).toContain("[롱 영상 2개]");
+    expect(text).toContain("[숏 영상 1개]");
+    expect(text.indexOf("[숏 영상 1개]")).toBeLessThan(text.indexOf("videoId: s1"));
+    expect(text.indexOf("[숏 영상 1개]")).toBeGreaterThan(text.indexOf("videoId: l2"));
+    expect(text).toContain("reasons는 롱·숏 모두 합쳐 정확히 3개");
+  });
+
+  it("숏 영상이 있으면 숏 아이디어를 최소 1개 내라고 지시하고, 없으면 지시하지 않는다", async () => {
+    const withShort = fakeClient(JSON.stringify(VALID_TRENDS));
+    await analyzeTrends(PROFILE, [trending("l1"), trending("s1", { durationSeconds: 45 })], {
+      client: withShort.client,
+    });
+    expect(promptText(paramsOf(withShort.create))).toContain('"format": "short"인 아이디어를 최소 1개');
+
+    const longOnly = fakeClient(JSON.stringify(VALID_TRENDS));
+    await analyzeTrends(PROFILE, [trending("l1")], { client: longOnly.client });
+    expect(promptText(paramsOf(longOnly.create))).not.toContain('"format": "short"인 아이디어를 최소 1개');
   });
 
   it("아이디어의 format(short/long)을 그대로 담는다", async () => {
