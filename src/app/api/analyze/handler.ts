@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { isShort } from "@/lib/duration";
 import { AppError, InvalidInputError } from "@/lib/errors";
 import { parseChannelInput } from "@/lib/parse-channel-input";
 import { rankByViralScore } from "@/lib/viral-score";
 import * as llm from "@/services/llm";
 import * as youtube from "@/services/youtube";
-import type { AnalysisResult, ApiErrorBody } from "@/types";
+import type { AnalysisResult, ApiErrorBody, TrendingVideo } from "@/types";
 
 export interface AnalyzeDeps {
   resolveChannel: typeof youtube.resolveChannel;
@@ -55,11 +56,25 @@ export async function runAnalysis(
       excludeChannelId: channel.id,
       now,
     });
-    const top = rankByViralScore(candidates, now, TRENDING_LIMIT);
+    // 점수는 상대평가라 숏·롱을 섞으면 숏의 시간당 조회수가 롱을 눌러 버린다. 그룹마다 따로 매긴다.
+    const top = {
+      long: rankByViralScore(
+        candidates.filter((c) => !isShort(c.durationSeconds)),
+        now,
+        TRENDING_LIMIT,
+      ),
+      short: rankByViralScore(
+        candidates.filter((c) => isShort(c.durationSeconds)),
+        now,
+        TRENDING_LIMIT,
+      ),
+    };
 
-    const { reasons, ideas } = await deps.analyzeTrends(profile, top);
+    const { reasons, ideas } = await deps.analyzeTrends(profile, [...top.long, ...top.short]);
     const reasonById = new Map(reasons.map((r) => [r.videoId, r.reason]));
-    const trending = top.map((v) => ({ ...v, reason: reasonById.get(v.id) ?? null }));
+    const withReason = (list: TrendingVideo[]) =>
+      list.map((v) => ({ ...v, reason: reasonById.get(v.id) ?? null }));
+    const trending = { long: withReason(top.long), short: withReason(top.short) };
 
     const result: AnalysisResult = {
       channel,

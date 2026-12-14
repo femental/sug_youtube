@@ -66,7 +66,8 @@ rounded-sm border border-amber-500/40 text-amber-500 px-2 py-0.5 text-xs
 ```
 
 ### 트렌드 테이블 (섹션 ②)
-- 열: 썸네일(120×68) | 제목·채널명·왜 떴나 | 조회수 | 시간당 조회수 | 점수
+- 위에 `롱 영상 N` / `숏 영상 N` 탭 (기본 롱). 선택 탭은 흰 글자 + 흰 밑줄, 나머지는 `text-neutral-500`
+- 열: 썸네일(120×68) | 제목·채널명·왜 떴나 | 길이(m:ss) | 조회수 | 시간당 조회수 | 점수
 - 숫자 열: `text-right tabular-nums`, 조회수는 한국식 축약(1.2만, 82만, 1.3억)
 - 행 전체가 링크 (`target="_blank" rel="noopener noreferrer"`)
 - "왜 떴나"는 `text-sm text-neutral-400` 한 줄, 넘치면 말줄임
@@ -74,7 +75,7 @@ rounded-sm border border-amber-500/40 text-amber-500 px-2 py-0.5 text-xs
 ### 상태 표시
 - 로딩: 버튼 비활성화 + 인라인 스피너 + "분석 중이에요. 보통 20~40초 걸려요."
 - 에러: 카드 안에 `text-red-500` 문구 + Text 버튼 [다시 시도]
-- 빈 상태: 섹션 ② 카드 안에 `text-neutral-500` 문구
+- 빈 상태: 섹션 ② 카드 안에 `text-neutral-500` 문구 (한 탭만 비면 그 탭 안에 "…숏 영상을 찾지 못했어요.")
 
 ## 레이아웃
 - 전체 너비: max-w-5xl, 좌우 패딩 px-6

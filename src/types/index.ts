@@ -62,7 +62,8 @@ export interface ContentIdea {
 export interface AnalysisResult {
   channel: ChannelInfo;
   profile: ChannelProfile;
-  trending: TrendingVideo[];
+  /** 숏(180초 이하)·롱을 따로 점수 매긴 각 상위 목록 */
+  trending: { long: TrendingVideo[]; short: TrendingVideo[] };
   ideas: ContentIdea[];
   generatedAt: string;
 }

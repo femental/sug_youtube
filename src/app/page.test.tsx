@@ -17,6 +17,7 @@ vi.mock("next/image", () => ({
 const INVALID_INPUT_MESSAGE = "채널 주소, @핸들, 또는 UC로 시작하는 채널 ID를 입력해 주세요.";
 const LOADING_MESSAGE = "분석 중이에요. 보통 20~40초 걸려요.";
 const EMPTY_TRENDING_MESSAGE = "최근 7일간 비슷한 주제의 인기 영상을 찾지 못했어요.";
+const EMPTY_SHORT_MESSAGE = "최근 7일간 비슷한 주제의 숏 영상을 찾지 못했어요.";
 const NETWORK_ERROR_MESSAGE = "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 const NOT_FOUND_MESSAGE = "채널을 찾을 수 없어요. 주소를 다시 확인해 주세요.";
 
@@ -58,13 +59,22 @@ function makeResult(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
       audience: "20대 자취생",
       keywords: ["자취요리", "10분레시피", "편의점조합"],
     },
-    trending: [makeVideo("vid1", "편의점 꿀조합 TOP5"), makeVideo("vid2", "전자레인지 계란찜")],
+    trending: {
+      long: [makeVideo("vid1", "편의점 꿀조합 TOP5"), makeVideo("vid2", "전자레인지 계란찜")],
+      short: [makeVideo("s1", "1분 컵라면 꿀팁", { durationSeconds: 45 })],
+    },
     ideas: [
       {
         title: "편의점 재료로 10분 한 끼",
         description: "편의점 재료만으로 만드는 레시피",
         format: "long",
-        referenceVideoIds: ["vid2"],
+        referenceVideoIds: ["vid2", "s1"],
+      },
+      {
+        title: "30초 편의점 꿀팁",
+        description: "짧게 보는 편의점 조합",
+        format: "short",
+        referenceVideoIds: [],
       },
     ],
     generatedAt: "2026-12-10T00:00:00.000Z",
@@ -162,7 +172,7 @@ describe("Home page", () => {
     expect(within(link).getByText("87")).toBeInTheDocument();
   });
 
-  it("아이디어의 참고 영상은 트렌드 순번(#n)으로 표시한다", async () => {
+  it("아이디어의 참고 영상은 탭과 순번(롱 #2, 숏 #1)으로 표시한다", async () => {
     fetchMock.mockResolvedValue(jsonResponse(makeResult()));
 
     render(<Home />);
@@ -171,7 +181,67 @@ describe("Home page", () => {
     const ideaTitle = await screen.findByText("편의점 재료로 10분 한 끼");
     const idea = ideaTitle.closest("li");
     expect(idea).not.toBeNull();
-    expect(within(idea!).getByText(/#2/)).toBeInTheDocument();
+    expect(within(idea!).getByText(/롱 #2/)).toBeInTheDocument();
+    expect(within(idea!).getByText(/숏 #1/)).toBeInTheDocument();
+  });
+
+  it("아이디어마다 숏/롱 형식 배지를 보여준다", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(makeResult()));
+
+    render(<Home />);
+    await submit("@my_channel");
+
+    const longIdea = (await screen.findByText("편의점 재료로 10분 한 끼")).closest("li")!;
+    const shortIdea = screen.getByText("30초 편의점 꿀팁").closest("li")!;
+    expect(within(longIdea).getByText("롱")).toBeInTheDocument();
+    expect(within(shortIdea).getByText("숏")).toBeInTheDocument();
+  });
+
+  it("바이럴 영상은 롱/숏 탭으로 나뉘고 처음엔 롱 탭을 보여준다", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(makeResult()));
+
+    render(<Home />);
+    await submit("@my_channel");
+
+    const longTab = await screen.findByRole("tab", { name: "롱 영상 2" });
+    const shortTab = screen.getByRole("tab", { name: "숏 영상 1" });
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(longTab).toHaveAttribute("aria-selected", "true");
+    expect(shortTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("편의점 꿀조합 TOP5")).toBeInTheDocument();
+    expect(screen.queryByText("1분 컵라면 꿀팁")).not.toBeInTheDocument();
+  });
+
+  it("숏 탭을 누르면 숏 영상만 보이고 길이를 m:ss로 보여준다", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(makeResult()));
+
+    render(<Home />);
+    const user = await submit("@my_channel");
+
+    const longLink = await screen.findByRole("link", { name: /편의점 꿀조합 TOP5/ });
+    expect(within(longLink).getByText("12:34")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "숏 영상 1" }));
+
+    expect(screen.getByRole("tab", { name: "숏 영상 1" })).toHaveAttribute("aria-selected", "true");
+    const shortLink = screen.getByRole("link", { name: /1분 컵라면 꿀팁/ });
+    expect(within(shortLink).getByText("0:45")).toBeInTheDocument();
+    expect(screen.queryByText("편의점 꿀조합 TOP5")).not.toBeInTheDocument();
+  });
+
+  it("숏 영상이 없으면 숏 탭에서 숏 빈 상태 문구를 보여준다", async () => {
+    const base = makeResult();
+    fetchMock.mockResolvedValue(
+      jsonResponse(makeResult({ trending: { long: base.trending.long, short: [] } })),
+    );
+
+    render(<Home />);
+    const user = await submit("@my_channel");
+
+    await user.click(await screen.findByRole("tab", { name: "숏 영상 0" }));
+
+    expect(screen.getByText(EMPTY_SHORT_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("영상 행은 유튜브 새 탭 링크다", async () => {
@@ -186,14 +256,17 @@ describe("Home page", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
-  it("trending이 비어 있으면 빈 상태 문구를 보여준다", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(makeResult({ trending: [], ideas: [] })));
+  it("롱·숏 모두 비어 있으면 탭 없이 빈 상태 문구를 보여준다", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(makeResult({ trending: { long: [], short: [] }, ideas: [] })),
+    );
 
     render(<Home />);
     await submit("@my_channel");
 
     expect(await screen.findByText(EMPTY_TRENDING_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 
   it("에러 응답은 message를 보여주고 [다시 시도]로 마지막 입력값을 재요청한다", async () => {

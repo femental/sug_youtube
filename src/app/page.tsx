@@ -99,8 +99,8 @@ export default function Home() {
       {status === "success" && result && (
         <div key={result.generatedAt} className="animate-fade-in space-y-8">
           <ChannelProfileCard channel={result.channel} profile={result.profile} />
-          <TrendingList videos={result.trending} />
-          <IdeaList ideas={result.ideas} videos={result.trending} />
+          <TrendingList trending={result.trending} />
+          <IdeaList ideas={result.ideas} trending={result.trending} />
         </div>
       )}
     </main>

@@ -40,16 +40,19 @@ src/
        1. parseChannelInput → youtube.resolveChannel
             channels.list (forHandle 또는 id) → 채널 정보 + uploads playlist ID      [1 unit]
        2. youtube.getRecentVideos(uploadsPlaylistId, 30)
-            playlistItems.list → videos.list (snippet, statistics)                  [2 units]
+            playlistItems.list → videos.list (snippet, statistics, contentDetails)  [2 units]
        3. llm.profileChannel(channel, videos)
             → ChannelProfile { topics, format, audience, keywords[3], summary }
        4. youtube.searchTrending(keywords, { publishedAfter: now-7d, regionCode: "KR",
-                                             relevanceLanguage: "ko", maxResults: 15 })
+                                             relevanceLanguage: "ko", maxResults: 50 })
             search.list × 3 (order=viewCount, type=video)                           [300 units]
-            → videos.list (통계) + channels.list (구독자 수)                          [2 units]
-            → 중복 제거, 내 채널 제외, viralScore 계산, 상위 10개
-       5. llm.analyzeTrends(profile, top10)
-            → { reasons: {videoId, reason}[], ideas: {title, description, referenceVideoIds}[] }
+            → videos.list (통계·길이) + channels.list (구독자 수)     [50개당 1 unit씩]
+            → 중복 제거, 내 채널 제외
+            → 길이로 숏(0초 초과 180초 이하)·롱 분리, 그룹마다 viralScore 계산·상위 10개
+       5. llm.analyzeTrends(profile, [...롱 top10, ...숏 top10])
+            → { reasons: {videoId, reason}[],
+                ideas: {title, description, format: "short"|"long", referenceVideoIds}[] }
+       → trending: { long: TrendingVideo[], short: TrendingVideo[] }
        → AnalysisResult JSON 응답
   └─ 결과 렌더 (S3) 또는 에러 렌더 (S2)
 ```

@@ -15,6 +15,7 @@ import type {
   TrendCandidate,
   VideoStats,
 } from "@/types";
+import { rankByViralScore } from "@/lib/viral-score";
 import { runAnalysis, type AnalyzeDeps } from "./handler";
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");
@@ -55,9 +56,9 @@ const profile: ChannelProfile = {
 };
 
 /** 조회수가 클수록 점수가 높아지도록 만든 후보 12개 (구독자·게시 시각·참여율 동일). */
-function makeCandidates(count: number): TrendCandidate[] {
+function makeCandidates(count: number, { prefix = "v", durationSeconds = 600 } = {}): TrendCandidate[] {
   return Array.from({ length: count }, (_, i) => ({
-    id: `v${i}`,
+    id: `${prefix}${i}`,
     title: `영상 ${i}`,
     description: "",
     tags: [],
@@ -68,7 +69,7 @@ function makeCandidates(count: number): TrendCandidate[] {
     viewCount: (i + 1) * 1000,
     likeCount: (i + 1) * 50,
     commentCount: (i + 1) * 5,
-    durationSeconds: 600,
+    durationSeconds,
     channelSubscriberCount: 10_000,
   }));
 }
@@ -127,28 +128,94 @@ describe("runAnalysis — 정상 흐름", () => {
     });
   });
 
-  it("trending은 viralScore 내림차순 최대 10개이고 analyzeTrends에도 그 10개를 넘긴다", async () => {
+  it("trending.long은 viralScore 내림차순 최대 10개이고 analyzeTrends에도 그 10개를 넘긴다", async () => {
     const deps = makeDeps();
     const res = await runAnalysis({ channel: "@my_channel" }, deps);
     const body = res.body as AnalysisResult;
 
-    expect(body.trending).toHaveLength(10);
-    const scores = body.trending.map((v) => v.metrics.viralScore);
+    expect(body.trending.long).toHaveLength(10);
+    const scores = body.trending.long.map((v) => v.metrics.viralScore);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     // 조회수가 가장 적은 두 개(v0, v1)는 잘린다.
-    expect(body.trending.map((v) => v.id)).not.toContain("v0");
-    expect(body.trending.map((v) => v.id)).not.toContain("v1");
+    expect(body.trending.long.map((v) => v.id)).not.toContain("v0");
+    expect(body.trending.long.map((v) => v.id)).not.toContain("v1");
 
     expect(deps.analyzeTrends).toHaveBeenCalledTimes(1);
     const [passedProfile, passedTop] = deps.analyzeTrends.mock.calls[0];
     expect(passedProfile).toEqual(profile);
-    expect(passedTop.map((v) => v.id)).toEqual(body.trending.map((v) => v.id));
+    expect(passedTop.map((v) => v.id)).toEqual(body.trending.long.map((v) => v.id));
+  });
+
+  it("롱만 있으면 trending.short는 빈 배열", async () => {
+    const res = await runAnalysis({ channel: "@my_channel" }, makeDeps());
+    expect((res.body as AnalysisResult).trending.short).toEqual([]);
+  });
+
+  it("후보를 숏(180초 이하)·롱으로 나눠 그룹마다 최대 10개를 돌려준다", async () => {
+    const deps = makeDeps({
+      searchTrending: vi
+        .fn<AnalyzeDeps["searchTrending"]>()
+        .mockResolvedValue([
+          ...makeCandidates(12, { prefix: "L", durationSeconds: 600 }),
+          ...makeCandidates(12, { prefix: "S", durationSeconds: 45 }),
+        ]),
+    });
+    const body = (await runAnalysis({ channel: "@my_channel" }, deps)).body as AnalysisResult;
+
+    expect(body.trending.long).toHaveLength(10);
+    expect(body.trending.short).toHaveLength(10);
+    expect(body.trending.long.every((v) => v.id.startsWith("L"))).toBe(true);
+    expect(body.trending.short.every((v) => v.id.startsWith("S"))).toBe(true);
+  });
+
+  it("점수는 그룹 안에서 매긴다: 숏이 섞여도 롱의 점수는 롱만으로 매긴 것과 같다", async () => {
+    const longs = makeCandidates(12, { prefix: "L", durationSeconds: 600 });
+    // 숏은 시간당 조회수가 훨씬 높아 섞어서 매기면 롱 점수가 바닥으로 눌린다.
+    const shorts = makeCandidates(5, { prefix: "S", durationSeconds: 30 }).map((c) => ({
+      ...c,
+      viewCount: c.viewCount * 1000,
+    }));
+    const deps = makeDeps({
+      searchTrending: vi.fn<AnalyzeDeps["searchTrending"]>().mockResolvedValue([...shorts, ...longs]),
+    });
+    const body = (await runAnalysis({ channel: "@my_channel" }, deps)).body as AnalysisResult;
+
+    expect(body.trending.long.map((v) => [v.id, v.metrics.viralScore])).toEqual(
+      rankByViralScore(longs, NOW, 10).map((v) => [v.id, v.metrics.viralScore]),
+    );
+  });
+
+  it("analyzeTrends는 롱·숏을 합친 목록을 받고, reason은 두 목록 모두에 채운다", async () => {
+    const deps = makeDeps({
+      searchTrending: vi
+        .fn<AnalyzeDeps["searchTrending"]>()
+        .mockResolvedValue([
+          ...makeCandidates(12, { prefix: "L", durationSeconds: 600 }),
+          ...makeCandidates(12, { prefix: "S", durationSeconds: 45 }),
+        ]),
+      analyzeTrends: vi.fn<AnalyzeDeps["analyzeTrends"]>().mockResolvedValue({
+        reasons: [
+          { videoId: "L11", reason: "롱 이유" },
+          { videoId: "S11", reason: "숏 이유" },
+        ],
+        ideas,
+      }),
+    });
+    const body = (await runAnalysis({ channel: "@my_channel" }, deps)).body as AnalysisResult;
+
+    const passed = deps.analyzeTrends.mock.calls[0][1];
+    expect(passed.map((v) => v.id)).toEqual(
+      [...body.trending.long, ...body.trending.short].map((v) => v.id),
+    );
+    expect(passed).toHaveLength(20);
+    expect(body.trending.long.find((v) => v.id === "L11")?.reason).toBe("롱 이유");
+    expect(body.trending.short.find((v) => v.id === "S11")?.reason).toBe("숏 이유");
   });
 
   it("reasons를 videoId로 매칭해 reason을 채우고 없으면 null", async () => {
     const deps = makeDeps();
     const res = await runAnalysis({ channel: "@my_channel" }, deps);
-    const byId = new Map((res.body as AnalysisResult).trending.map((v) => [v.id, v]));
+    const byId = new Map((res.body as AnalysisResult).trending.long.map((v) => [v.id, v]));
 
     expect(byId.get("v11")?.reason).toBe("가장 많이 본 영상");
     expect(byId.get("v5")?.reason).toBe("중간 영상");
@@ -170,7 +237,7 @@ describe("runAnalysis — 정상 흐름", () => {
     expect(deps.profileChannel).toHaveBeenCalledWith(channel, []);
   });
 
-  it("트렌드 0개면 200, trending: [], ideas: []", async () => {
+  it("트렌드 0개면 200, trending: { long: [], short: [] }, ideas: []", async () => {
     const deps = makeDeps({
       searchTrending: vi.fn<AnalyzeDeps["searchTrending"]>().mockResolvedValue([]),
       analyzeTrends: vi
@@ -181,7 +248,7 @@ describe("runAnalysis — 정상 흐름", () => {
 
     expect(res.status).toBe(200);
     const body = res.body as AnalysisResult;
-    expect(body.trending).toEqual([]);
+    expect(body.trending).toEqual({ long: [], short: [] });
     expect(body.ideas).toEqual([]);
   });
 });
