@@ -63,6 +63,7 @@ function makeResult(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
       {
         title: "편의점 재료로 10분 한 끼",
         description: "편의점 재료만으로 만드는 레시피",
+        format: "long",
         referenceVideoIds: ["vid2"],
       },
     ],

@@ -54,6 +54,8 @@ export interface TrendingVideo extends TrendCandidate {
 export interface ContentIdea {
   title: string;
   description: string;
+  /** 이 아이디어를 숏/롱 중 어떤 형식으로 만들지 */
+  format: "short" | "long";
   referenceVideoIds: string[];
 }
 

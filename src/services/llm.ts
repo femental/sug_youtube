@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { z } from "zod";
 import { LlmResponseError, MissingApiKeyError } from "@/lib/errors";
+import { formatDuration, isShort } from "@/lib/duration";
 import type { ChannelInfo, ChannelProfile, ContentIdea, TrendingVideo, VideoStats } from "@/types";
 
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
@@ -230,6 +231,7 @@ const trendAnalysisSchema = z.object({
       z.object({
         title: nonEmpty,
         description: nonEmpty,
+        format: z.enum(["short", "long"]),
         referenceVideoIds: z.array(z.string()),
       }),
     )
@@ -245,6 +247,7 @@ const TRENDS_SCHEMA_EXAMPLE = `{
     {
       "title": "영상 제목안",
       "description": "어떤 영상인지, 왜 이 채널에 맞는지 설명",
+      "format": "short 또는 long (이 아이디어를 숏/롱 중 어떤 형식으로 만들지)",
       "referenceVideoIds": ["참고한 입력 영상의 videoId"]
     }
   ]
@@ -263,6 +266,7 @@ export async function analyzeTrends(
       `${i + 1}. videoId: ${v.id}`,
       `   제목: ${v.title}`,
       `   채널: ${v.channelTitle}`,
+      `   형식: ${isShort(v.durationSeconds) ? "숏" : "롱"} (${formatDuration(v.durationSeconds)})`,
       `   조회수: ${v.viewCount}`,
       `   시간당 조회수: ${Math.round(v.metrics.viewsPerHour * 10) / 10}`,
       `   구독자 대비 조회수 배수: ${

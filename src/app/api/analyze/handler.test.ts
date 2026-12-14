@@ -74,9 +74,9 @@ function makeCandidates(count: number): TrendCandidate[] {
 }
 
 const ideas: ContentIdea[] = [
-  { title: "아이디어 1", description: "설명 1", referenceVideoIds: ["v11"] },
-  { title: "아이디어 2", description: "설명 2", referenceVideoIds: [] },
-  { title: "아이디어 3", description: "설명 3", referenceVideoIds: ["v10"] },
+  { title: "아이디어 1", description: "설명 1", format: "long", referenceVideoIds: ["v11"] },
+  { title: "아이디어 2", description: "설명 2", format: "long", referenceVideoIds: [] },
+  { title: "아이디어 3", description: "설명 3", format: "long", referenceVideoIds: ["v10"] },
 ];
 
 function makeDeps<O extends Partial<AnalyzeDeps> = Record<never, never>>(overrides: O = {} as O) {

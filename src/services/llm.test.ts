@@ -107,8 +107,8 @@ function trending(id: string, overrides: Partial<TrendingVideo> = {}): TrendingV
 
 const TRENDING = [trending("t1"), trending("t2"), trending("t3")];
 
-function idea(n: number, refs: string[] = ["t1"]) {
-  return { title: `아이디어 ${n}`, description: `설명 ${n}`, referenceVideoIds: refs };
+function idea(n: number, refs: string[] = ["t1"], format: string = "long") {
+  return { title: `아이디어 ${n}`, description: `설명 ${n}`, format, referenceVideoIds: refs };
 }
 
 const VALID_TRENDS = {
@@ -381,7 +381,7 @@ describe("analyzeTrends", () => {
     const system = paramsOf(create).messages[0];
     expect(system.role).toBe("system");
     expect(system.content).toContain("한국어");
-    for (const field of ["reasons", "videoId", "reason", "ideas", "title", "description", "referenceVideoIds"]) {
+    for (const field of ["reasons", "videoId", "reason", "ideas", "title", "description", "format", "referenceVideoIds"]) {
       expect(system.content).toContain(`"${field}"`);
     }
   });
@@ -409,6 +409,36 @@ describe("analyzeTrends", () => {
     expect(text).toContain("4321");
     expect(text).toContain("12.5");
     expect(text).toContain("트렌드태그");
+  });
+
+  it("아이디어의 format(short/long)을 그대로 담는다", async () => {
+    const response = { ...VALID_TRENDS, ideas: [idea(1, ["t1"], "short"), idea(2), idea(3, ["t2"], "short")] };
+    const { client } = fakeClient(JSON.stringify(response));
+    const result = await analyzeTrends(PROFILE, TRENDING, { client });
+    expect(result.ideas.map((i) => i.format)).toEqual(["short", "long", "short"]);
+  });
+
+  it.each([
+    ["빠지면", (i: Record<string, unknown>) => ({ title: i.title, description: i.description, referenceVideoIds: i.referenceVideoIds })],
+    ["medium이면", (i: Record<string, unknown>) => ({ ...i, format: "medium" })],
+  ])("아이디어 format이 %s 재시도하고, 계속 틀리면 LlmResponseError", async (_, broken) => {
+    const bad = JSON.stringify({ ...VALID_TRENDS, ideas: [broken(idea(1)), idea(2), idea(3)] });
+    const { client, create } = fakeClient(bad, bad);
+    await expect(analyzeTrends(PROFILE, TRENDING, { client })).rejects.toBeInstanceOf(LlmResponseError);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(promptText(paramsOf(create, 1))).toContain("format");
+  });
+
+  it("영상마다 숏/롱 형식과 길이를 프롬프트에 넣는다", async () => {
+    const { client, create } = fakeClient(JSON.stringify(VALID_TRENDS));
+    await analyzeTrends(
+      PROFILE,
+      [trending("short1", { durationSeconds: 45 }), trending("long1", { durationSeconds: 600 })],
+      { client },
+    );
+    const text = promptText(paramsOf(create));
+    expect(text).toContain("형식: 숏 (0:45)");
+    expect(text).toContain("형식: 롱 (10:00)");
   });
 
   it("입력에 없는 videoId의 reason은 버리고 referenceVideoIds에서 모르는 ID를 제거한다", async () => {
