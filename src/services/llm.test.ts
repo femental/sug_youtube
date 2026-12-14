@@ -76,6 +76,7 @@ function video(i: number, overrides: Partial<VideoStats> = {}): VideoStats {
     viewCount: 1000 * i,
     likeCount: 10 * i,
     commentCount: i,
+    durationSeconds: 600,
     ...overrides,
   };
 }

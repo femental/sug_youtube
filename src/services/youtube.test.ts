@@ -55,7 +55,7 @@ function channelItem(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function videoItem(id: string, opts: { channelId?: string; publishedAt?: string } = {}) {
+function videoItem(id: string, opts: { channelId?: string; publishedAt?: string; duration?: string } = {}) {
   return {
     id,
     snippet: {
@@ -71,6 +71,7 @@ function videoItem(id: string, opts: { channelId?: string; publishedAt?: string 
       },
     },
     statistics: { viewCount: "1000", likeCount: "50", commentCount: "7" },
+    ...(opts.duration === undefined ? {} : { contentDetails: { duration: opts.duration } }),
   };
 }
 
@@ -318,7 +319,7 @@ describe("getRecentVideos", () => {
     expect(pl.searchParams.get("part")).toBe("contentDetails");
     expect(pl.searchParams.get("playlistId")).toBe(PLAYLIST);
     expect(pl.searchParams.get("maxResults")).toBe("30");
-    expect(vids.searchParams.get("part")).toBe("snippet,statistics");
+    expect(vids.searchParams.get("part")).toBe("snippet,statistics,contentDetails");
     expect(vids.searchParams.get("id")).toBe("v1,v2,v3");
   });
 
@@ -340,7 +341,7 @@ describe("getRecentVideos", () => {
         json({
           items: [
             videoItem("old", { channelId: CHANNEL_ID, publishedAt: "2026-11-01T00:00:00Z" }),
-            videoItem("new", { channelId: CHANNEL_ID, publishedAt: "2026-12-01T00:00:00Z" }),
+            videoItem("new", { channelId: CHANNEL_ID, publishedAt: "2026-12-01T00:00:00Z", duration: "PT10M" }),
             videoItem("mid", { channelId: CHANNEL_ID, publishedAt: "2026-11-15T00:00:00Z" }),
           ],
         }),
@@ -361,6 +362,7 @@ describe("getRecentVideos", () => {
       viewCount: 1000,
       likeCount: 50,
       commentCount: 7,
+      durationSeconds: 600,
     });
   });
 
@@ -551,10 +553,28 @@ describe("searchTrending", () => {
       viewCount: 1000,
       likeCount: 50,
       commentCount: 7,
+      durationSeconds: null,
       channelSubscriberCount: 777,
     });
     expect(result[1].channelSubscriberCount).toBeNull();
     expect(result[2].channelSubscriberCount).toBeNull();
+  });
+
+  it("videos.list를 contentDetails까지 요청하고 길이를 초로 담는다 (없으면 null)", async () => {
+    const { fetchFn, calls } = fakeFetch({
+      search: searchRoute({ a: [searchItem("v1", "UCx"), searchItem("v2", "UCx")] }),
+      videos: () =>
+        json({ items: [videoItem("v1", { channelId: "UCx", duration: "PT2M5S" }), videoItem("v2", { channelId: "UCx" })] }),
+      channels: channelStatsRoute(),
+    });
+
+    const result = await searchTrending(["a"], { excludeChannelId: CHANNEL_ID, now: NOW }, {
+      apiKey: KEY,
+      fetchFn,
+    });
+
+    expect(callsTo(calls, "videos")[0].searchParams.get("part")).toBe("snippet,statistics,contentDetails");
+    expect(result.map((v) => v.durationSeconds)).toEqual([125, null]);
   });
 
   it("videos.list 결과의 채널이 내 채널이면 제외한다", async () => {

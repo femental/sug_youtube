@@ -23,6 +23,8 @@ export interface VideoStats {
   viewCount: number; // 비공개면 0
   likeCount: number; // 비공개면 0
   commentCount: number; // 비공개면 0
+  /** 영상 길이(초). 라이브·예정 등으로 알 수 없으면 null */
+  durationSeconds: number | null;
 }
 
 export interface ChannelProfile {

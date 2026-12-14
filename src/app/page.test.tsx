@@ -33,6 +33,7 @@ function makeVideo(id: string, title: string, overrides: Partial<TrendingVideo> 
     viewCount: 820_000,
     likeCount: 10_000,
     commentCount: 500,
+    durationSeconds: 754,
     channelSubscriberCount: 12_000,
     metrics: { viewsPerHour: 12_345, engagementRate: 0.013, outlierRatio: 68.3, viralScore: 87 },
     reason: `${title}가 뜬 이유`,

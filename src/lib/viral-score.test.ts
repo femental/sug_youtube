@@ -22,6 +22,7 @@ function candidate(overrides: Partial<TrendCandidate> = {}): TrendCandidate {
     viewCount: 1000,
     likeCount: 50,
     commentCount: 10,
+    durationSeconds: 600,
     channelSubscriberCount: 500,
     ...overrides,
   };

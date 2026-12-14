@@ -5,6 +5,7 @@ import {
   UpstreamError,
 } from "@/lib/errors";
 import type { ChannelInfo, ChannelInput, TrendCandidate, VideoStats } from "@/types";
+import { parseIsoDuration } from "@/lib/duration";
 
 export interface YoutubeDeps {
   apiKey?: string; // 기본: 호출 시점의 process.env.YOUTUBE_API_KEY
@@ -55,6 +56,7 @@ interface VideoResource {
     thumbnails?: Thumbnails;
   };
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
+  contentDetails?: { duration?: string };
 }
 
 interface PlaylistItemResource {
@@ -179,6 +181,9 @@ function toSubscriberCount(stats: ChannelStatistics | undefined): number | null 
   return toCount(stats.subscriberCount);
 }
 
+/** 길이(contentDetails)도 같은 호출로 받는다. part를 늘려도 할당량은 그대로(1 unit). */
+const VIDEO_PARTS = "snippet,statistics,contentDetails";
+
 function toVideoStats(item: VideoResource): VideoStats {
   const s = item.snippet ?? {};
   const stats = item.statistics ?? {};
@@ -194,6 +199,7 @@ function toVideoStats(item: VideoResource): VideoStats {
     viewCount: toCount(stats.viewCount),
     likeCount: toCount(stats.likeCount),
     commentCount: toCount(stats.commentCount),
+    durationSeconds: parseIsoDuration(item.contentDetails?.duration),
   };
 }
 
@@ -245,7 +251,7 @@ export async function getRecentVideos(
     .filter((id): id is string => Boolean(id));
   if (ids.length === 0) return [];
 
-  const videos = await listByIds<VideoResource>(client, "videos", "snippet,statistics", ids);
+  const videos = await listByIds<VideoResource>(client, "videos", VIDEO_PARTS, ids);
   return videos
     .map(toVideoStats)
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
@@ -292,7 +298,7 @@ export async function searchTrending(
   }
   if (videoIds.length === 0) return [];
 
-  const videos = (await listByIds<VideoResource>(client, "videos", "snippet,statistics", videoIds))
+  const videos = (await listByIds<VideoResource>(client, "videos", VIDEO_PARTS, videoIds))
     .map(toVideoStats)
     .filter((v) => v.channelId !== opts.excludeChannelId);
   if (videos.length === 0) return [];

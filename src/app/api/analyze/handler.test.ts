@@ -42,6 +42,7 @@ const myVideos: VideoStats[] = [
     viewCount: 100,
     likeCount: 10,
     commentCount: 1,
+    durationSeconds: 600,
   },
 ];
 
@@ -67,6 +68,7 @@ function makeCandidates(count: number): TrendCandidate[] {
     viewCount: (i + 1) * 1000,
     likeCount: (i + 1) * 50,
     commentCount: (i + 1) * 5,
+    durationSeconds: 600,
     channelSubscriberCount: 10_000,
   }));
 }
