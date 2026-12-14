@@ -77,7 +77,7 @@ const ideas: ContentIdea[] = [
   { title: "아이디어 3", description: "설명 3", referenceVideoIds: ["v10"] },
 ];
 
-function makeDeps(overrides: Partial<AnalyzeDeps> = {}) {
+function makeDeps<O extends Partial<AnalyzeDeps> = Record<never, never>>(overrides: O = {} as O) {
   return {
     resolveChannel: vi.fn<AnalyzeDeps["resolveChannel"]>().mockResolvedValue(channel),
     getRecentVideos: vi.fn<AnalyzeDeps["getRecentVideos"]>().mockResolvedValue(myVideos),
