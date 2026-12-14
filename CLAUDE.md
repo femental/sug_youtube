@@ -28,8 +28,22 @@ NVIDIA_API_KEY=
 NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 ```
 
+## 주의사항
+- vitest 기본 환경은 `node`. 컴포넌트/페이지 테스트는 파일 첫 줄에 `// @vitest-environment jsdom` 필요
+- `route.ts`는 HTTP 메서드와 route segment config만 export (그 외 export 시 Next 빌드 에러). 로직은 같은 폴더 `handler.ts`에
+- 서비스/handler 테스트는 `deps` 인자로 fetch·LLM 클라이언트·`now`를 주입한다 (예: `AnalyzeDeps`)
+- Tailwind v4: `tailwind.config` 없음, `globals.css`의 `@import "tailwindcss"`로 설정
+
+## 참고 문서
+`docs/ARCHITECTURE.md`(데이터 흐름·쿼터), `docs/ADR.md`(기술 결정), `docs/PRD.md`, `docs/UI_GUIDE.md`. `/harness`, `/review` 커맨드가 이 문서들을 사용한다.
+
 ## 명령어
+```bash
 npm run dev      # 개발 서버
 npm run build    # 프로덕션 빌드
 npm run lint     # ESLint
 npm run test     # 테스트 (vitest run)
+npx vitest run src/lib/duration.test.ts   # 단일 테스트 파일
+python3 scripts/execute.py <phase-dir>    # Harness: phases/<phase-dir>의 step 순차 실행 (feat-<phase> 브랜치)
+```
+Stop 훅이 lint → build → test를 자동으로 실행한다 (`.claude/settings.json`).
