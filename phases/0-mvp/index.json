@@ -2,11 +2,55 @@
   "project": "youtube-trend-finder",
   "phase": "0-mvp",
   "steps": [
-    { "step": 0, "name": "project-setup", "status": "pending" },
-    { "step": 1, "name": "core-lib", "status": "pending" },
-    { "step": 2, "name": "youtube-service", "status": "pending" },
-    { "step": 3, "name": "llm-service", "status": "pending" },
-    { "step": 4, "name": "api-route", "status": "pending" },
-    { "step": 5, "name": "ui", "status": "pending" }
-  ]
+    {
+      "step": 0,
+      "name": "project-setup",
+      "status": "completed",
+      "started_at": "2026-12-10T16:50:45+0900",
+      "summary": "Next.js 15.5 (App Router, TS strict, Tailwind v4, ESLint) 루트 셋업 + openai/zod, vitest/@vitejs/plugin-react/jsdom/@testing-library(react, jest-dom, user-event) 설치, vitest.config.ts(@→src, node env, src/**/*.test.{ts,tsx}) + src/lib/sanity.test.ts, .env.example(추적)/.env.local(빈 값, ignore) 생성, page/layout/globals.css 템플릿 정리",
+      "completed_at": "2026-12-10T17:06:22+0900"
+    },
+    {
+      "step": 1,
+      "name": "core-lib",
+      "status": "completed",
+      "started_at": "2026-12-10T17:06:24+0900",
+      "summary": "src/types/index.ts(ChannelInput·ChannelInfo·VideoStats·ChannelProfile·ViralMetrics·TrendCandidate·TrendingVideo·ContentIdea·AnalysisResult·ErrorCode·ApiErrorBody) + src/lib/errors.ts(AppError, InvalidInputError 400/ChannelNotFoundError 404/MissingApiKeyError(envName) 500/QuotaExceededError 429/LlmResponseError 502/UpstreamError 502, PRD 한국어 문구 기본값), parse-channel-input.ts(parseChannelInput: @handle·youtube URL(한글 decode)·UC ID), viral-score.ts(computeMetrics, rankByViralScore: log 스케일 min-max 정규화 가중합, 구독자 null→0.5, 동점 viewCount, limit 10), format.ts(formatKoreanCount: 만/억 소수 1자리 버림) TDD 작성(84 tests), sanity.test.ts 삭제",
+      "completed_at": "2026-12-10T17:14:49+0900"
+    },
+    {
+      "step": 2,
+      "name": "youtube-service",
+      "status": "completed",
+      "started_at": "2026-12-10T17:14:51+0900",
+      "summary": "src/services/youtube.ts: fetch 기반 YouTube Data API v3 래퍼 — resolveChannel(input, deps?)→ChannelInfo(forHandle/id, 구독자 비공개 null), getRecentVideos(uploadsPlaylistId, limit≤50, deps?)→VideoStats[](publishedAt 내림차순, 누락 통계 0·태그 []), searchTrending(keywords, {excludeChannelId, now, days=7, perKeyword=15}, deps?)→TrendCandidate[](키워드당 search.list 1회 KR/ko/viewCount, 중복·내 채널 제외, videos/channels.list 50개 배치, 점수·정렬 없음); YoutubeDeps{apiKey?, fetchFn?}로 주입, 썸네일 medium→high→default; 에러: 키 없음 MissingApiKeyError(\"YOUTUBE_API_KEY\"), 채널 없음 ChannelNotFoundError, 403 quotaExceeded/dailyLimitExceeded QuotaExceededError, 그 외 non-2xx·네트워크·비JSON UpstreamError(cause에 원인, 키 미포함); youtube.test.ts 35 tests (전체 119)",
+      "completed_at": "2026-12-10T17:46:02+0900"
+    },
+    {
+      "step": 3,
+      "name": "llm-service",
+      "status": "completed",
+      "started_at": "2026-12-10T17:46:04+0900",
+      "summary": "src/services/llm.ts: NVIDIA API(openai 패키지, baseURL https://integrate.api.nvidia.com/v1) 래퍼 — getModel()(NVIDIA_MODEL||DEFAULT_NVIDIA_MODEL, 모델 ID 유일 결정점), createNvidiaClient(): ChatClient(호출 시점 NVIDIA_API_KEY 확인→MissingApiKeyError, timeout 60s, SDK maxRetries 0), extractJson(text)(<think> 제거→```펜스 우선→첫 { 부터 문자열 인식 중괄호 매칭→JSON.parse, 실패 throw), profileChannel(channel, videos, deps?)→ChannelProfile(제목/태그/설명 200자/조회수 입력, zod: summary·topics 1~5·format·audience·keywords 정확히 3), analyzeTrends(profile, trending, deps?)→{reasons, ideas}(videoId/제목/채널/조회수/시간당/구독자 배수/태그 입력, zod: ideas 3~5, 모르는 videoId reason·referenceVideoIds 제거, 빈 trending은 LLM 미호출); 공통 completeJson: temperature 0.4·max_tokens 2048·response_format 없음, 추출/zod 실패 시 이전 응답+실패 이유를 붙여 딱 1회 재시도→실패 시 LlmResponseError, API 호출 실패는 재시도 없이 LlmResponseError(cause); LlmDeps{client?, model?} 주입; llm.test.ts 37 tests (전체 156)",
+      "completed_at": "2026-12-10T17:59:38+0900"
+    },
+    {
+      "step": 4,
+      "name": "api-route",
+      "status": "completed",
+      "started_at": "2026-12-10T17:59:39+0900",
+      "summary": "POST /api/analyze 단일 엔드포인트: route.ts(runtime nodejs, maxDuration 60, POST만 export; JSON 파싱 실패→null로 handler에 넘겨 400) → handler.ts runAnalysis(body, deps=defaultDeps)→{status, body}: zod {channel: string}+parseChannelInput 검증(실패 InvalidInputError) → resolveChannel → getRecentVideos(uploadsPlaylistId, 30) → profileChannel → searchTrending(keywords, {excludeChannelId, now}) → rankByViralScore(…, now, 10) → analyzeTrends → reasons를 videoId로 매칭(없으면 null) → 200 AnalysisResult{channel, profile, trending, ideas, generatedAt}; now는 요청당 1회; 에러 매핑 AppError→status+{error:{code,message}} (400 INVALID_INPUT/404 CHANNEL_NOT_FOUND/429 QUOTA_EXCEEDED/500 MISSING_API_KEY/502 LLM_FAILED·UPSTREAM_ERROR), 그 외→500 INTERNAL_ERROR 고정 문구(원본은 console.error만); AnalyzeDeps 주입(services 5개+now); handler.test.ts 19 tests (전체 175)",
+      "completed_at": "2026-12-10T18:07:18+0900"
+    },
+    {
+      "step": 5,
+      "name": "ui",
+      "status": "completed",
+      "started_at": "2026-12-10T18:07:19+0900",
+      "summary": "한 페이지 UI: src/app/page.tsx(\"use client\", useState status idle/loading/error/success·result·error·input·inputError·lastChannel; 제출 시 parseChannelInput 실패→입력창 아래 형식 문구·fetch 미호출, 통과→POST /api/analyze {channel}, ApiErrorBody면 error.message 표시, 네트워크 실패→서버 연결 실패 문구, 비JSON/형식 이상→알 수 없는 오류 문구; 결과 화면에서도 헤더 입력창 유지) + src/components: ChannelForm(입력·분석 버튼, 로딩 시 비활성화+인라인 SVG 스피너+\"분석 중이에요. 보통 20~40초 걸려요.\"), ChannelProfileCard(①썸네일·제목·summary·주제·포맷·타깃·키워드 앰버 태그), TrendingList(②순번·next/image 썸네일 120×68·제목/채널/reason 말줄임·조회수·시간당 조회수 formatKoreanCount·점수 tabular-nums, 행 전체 youtube watch 링크 target=_blank rel=noopener noreferrer, 0개면 빈 상태 문구), IdeaList(③제목·설명·참고 영상 #순번, 0개면 숨김), ErrorPanel(S2 text-red-500 문구+[다시 시도] 마지막 입력값 재요청); next.config images.remotePatterns i.ytimg.com·yt3.ggpht.com; globals.css @theme animate-fade-in 0.3s; page.test.tsx(jsdom, fetch vi.fn, next/image mock) 10 tests (전체 185)",
+      "completed_at": "2026-12-10T18:18:29+0900"
+    }
+  ],
+  "created_at": "2026-12-10T16:50:45+0900",
+  "completed_at": "2026-12-10T18:18:31+0900"
 }
