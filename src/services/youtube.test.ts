@@ -458,7 +458,7 @@ describe("searchTrending", () => {
       expect(u.searchParams.get("order")).toBe("viewCount");
       expect(u.searchParams.get("regionCode")).toBe("KR");
       expect(u.searchParams.get("relevanceLanguage")).toBe("ko");
-      expect(u.searchParams.get("maxResults")).toBe("15");
+      expect(u.searchParams.get("maxResults")).toBe("50");
       expect(u.searchParams.has("pageToken")).toBe(false);
     }
   });

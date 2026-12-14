@@ -15,7 +15,7 @@ export interface SearchTrendingOptions {
   excludeChannelId: string;
   now: Date;
   days?: number; // 기본 7
-  perKeyword?: number; // 기본 15
+  perKeyword?: number; // 기본 50 (search.list는 결과 수와 무관하게 호출당 100 units)
 }
 
 const BASE_URL = "https://www.googleapis.com/youtube/v3";
@@ -262,7 +262,7 @@ export async function searchTrending(
 ): Promise<TrendCandidate[]> {
   const client = createClient(deps);
   const days = opts.days ?? 7;
-  const perKeyword = Math.max(1, Math.min(opts.perKeyword ?? 15, MAX_IDS_PER_REQUEST));
+  const perKeyword = Math.max(1, Math.min(opts.perKeyword ?? 50, MAX_IDS_PER_REQUEST));
   const publishedAfter = new Date(opts.now.getTime() - days * DAY_MS).toISOString();
 
   const searches = await Promise.all(

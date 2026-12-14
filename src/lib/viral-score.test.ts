@@ -145,12 +145,32 @@ describe("rankByViralScore", () => {
   });
 
   it("breaks ties by viewCount descending", () => {
-    // 두 후보의 세 지표가 모두 같다 (vph 100, 참여율 0.1, outlier 1)
+    // 두 후보의 세 점수 항목이 모두 같다 (vph 100, 참여율 0.1, 보정한 outlier 100/(100+1만) = 200/(10,200+1만))
     const small = candidate({ id: "small", viewCount: 100, likeCount: 10, commentCount: 0, publishedAt: hoursAgo(1), channelSubscriberCount: 100 });
-    const big = candidate({ id: "big", viewCount: 200, likeCount: 20, commentCount: 0, publishedAt: hoursAgo(2), channelSubscriberCount: 200 });
+    const big = candidate({ id: "big", viewCount: 200, likeCount: 20, commentCount: 0, publishedAt: hoursAgo(2), channelSubscriberCount: 10_200 });
     const ranked = rankByViralScore([small, big], NOW);
     expect(ranked[0].metrics.viralScore).toBe(ranked[1].metrics.viralScore);
     expect(ranked.map((v) => v.id)).toEqual(["big", "small"]);
+  });
+
+  it("does not let a tiny channel's few views outrank a real hit via the subscriber ratio", () => {
+    // 시간당 조회수·참여율은 같다. 원시 구독자 대비 조회수는 tiny 500배, hit 100배.
+    const tiny = candidate({ id: "tiny", viewCount: 1_000, likeCount: 20, commentCount: 0, publishedAt: hoursAgo(1), channelSubscriberCount: 2 });
+    const hit = candidate({ id: "hit", viewCount: 100_000, likeCount: 2_000, commentCount: 0, publishedAt: hoursAgo(100), channelSubscriberCount: 1_000 });
+    const ranked = rankByViralScore([tiny, hit], NOW);
+    expect(ranked.map((v) => v.id)).toEqual(["hit", "tiny"]);
+    // 보정은 점수에만 쓰고, 응답의 지표는 원시값 그대로 둔다.
+    expect(ranked.find((v) => v.id === "tiny")?.metrics.outlierRatio).toBe(500);
+  });
+
+  it("does not let a high engagement rate from few views outrank a large sample", () => {
+    // 시간당 조회수·구독자 대비 조회수는 같다 (구독자 미상). 원시 참여율은 few 0.3, many 0.12, low 0.01.
+    const few = candidate({ id: "few", viewCount: 100, likeCount: 30, commentCount: 0, publishedAt: hoursAgo(1), channelSubscriberCount: null });
+    const many = candidate({ id: "many", viewCount: 100_000, likeCount: 12_000, commentCount: 0, publishedAt: hoursAgo(1_000), channelSubscriberCount: null });
+    const low = candidate({ id: "low", viewCount: 100_000, likeCount: 1_000, commentCount: 0, publishedAt: hoursAgo(1_000), channelSubscriberCount: null });
+    const ranked = rankByViralScore([few, many, low, { ...low, id: "low2" }], NOW);
+    expect(ranked.slice(0, 2).map((v) => v.id)).toEqual(["many", "few"]);
+    expect(ranked.find((v) => v.id === "few")?.metrics.engagementRate).toBeCloseTo(0.3);
   });
 
   it("limits to 10 results by default", () => {
